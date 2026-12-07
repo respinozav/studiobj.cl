@@ -159,24 +159,27 @@ def run_seed():
                 db.commit()
                 print(f"✓ Usuario Administrador actualizado con contraseña activa: {u_email}")
 
-        # 3. CATEGORÍAS BASE
-        categorias_base = [
-            ("Conjuntos", "Sets deportivos de compresión seamless y diseño de lujo"),
-            ("Leggings", "Calzas modeladoras con tiro alto y textura transpirable"),
-            ("Tops", "Sujetadores deportivos y crop tops con soporte óptimo"),
-            ("Enteritos", "Monos de compresión completa y silueta estilizadora"),
-            ("Accesorios", "Bandas de resistencia, botellas térmicas y bolsos deportivos")
-        ]
+        include_demo_catalog = "--with-demo-catalog" in sys.argv
+
+        # 3. CATEGORÍAS BASE (solo si se solicita explícitamente --with-demo-catalog)
         categorias_map = {}
-        for cat_nombre, cat_desc in categorias_base:
-            cat = db.query(Categoria).filter(Categoria.nombre == cat_nombre).first()
-            if not cat:
-                cat = Categoria(nombre=cat_nombre, descripcion=cat_desc, activo=True)
-                db.add(cat)
-                db.commit()
-                db.refresh(cat)
-                print(f"✓ Categoría creada: {cat_nombre}")
-            categorias_map[cat_nombre] = cat
+        if include_demo_catalog:
+            categorias_base = [
+                ("Conjuntos", "Sets deportivos de compresión seamless y diseño de lujo"),
+                ("Leggings", "Calzas modeladoras con tiro alto y textura transpirable"),
+                ("Tops", "Sujetadores deportivos y crop tops con soporte óptimo"),
+                ("Enteritos", "Monos de compresión completa y silueta estilizadora"),
+                ("Accesorios", "Bandas de resistencia, botellas térmicas y bolsos deportivos")
+            ]
+            for cat_nombre, cat_desc in categorias_base:
+                cat = db.query(Categoria).filter(Categoria.nombre == cat_nombre).first()
+                if not cat:
+                    cat = Categoria(nombre=cat_nombre, descripcion=cat_desc, activo=True)
+                    db.add(cat)
+                    db.commit()
+                    db.refresh(cat)
+                    print(f"✓ Categoría creada: {cat_nombre}")
+                categorias_map[cat_nombre] = cat
 
         # 3.5. COLORES ESTÁNDAR DE LA MARCA (PALETA DARK LUXURY)
         colores_seed_data = [
@@ -306,7 +309,7 @@ def run_seed():
         ]
 
         import json
-        for p in productos_seed:
+        for p in (productos_seed if include_demo_catalog else []):
             cat = categorias_map.get(p["categoria"])
             if not cat:
                 continue

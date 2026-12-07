@@ -211,11 +211,10 @@ if [ "$IS_BACKEND" = true ]; then
     deactivate
 
     # Permisos completos y robustos para ejecución bajo www-data
-    echo "Asegurando permisos en el directorio del proyecto y base de datos..."
-    sudo touch "$PROJECT_DIR/studiobj_local.db" 2>/dev/null || true
+    echo "Asegurando permisos en el directorio del proyecto..."
     sudo chmod -R a+rX "$ACTIVE_VENV" 2>/dev/null || true
     sudo chmod +x "$ACTIVE_VENV/bin/"* 2>/dev/null || true
-    sudo chown -R www-data:www-data "$BACKEND_DIR" "$PROJECT_DIR/studiobj_local.db" 2>/dev/null || true
+    sudo chown -R www-data:www-data "$BACKEND_DIR" 2>/dev/null || true
     sudo chmod -R 775 "$BACKEND_DIR" 2>/dev/null || true
 
     ########################################
