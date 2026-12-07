@@ -207,6 +207,7 @@ export const AdminPanel: React.FC = () => {
   const newColorFileInputRef = useRef<HTMLInputElement>(null);
 
   const handleOpenAddColorModal = (p: Producto) => {
+    setModalError(null);
     setNewColorModalProduct(p);
     setNewColorForm({
       color: '',
@@ -244,10 +245,11 @@ export const AdminPanel: React.FC = () => {
         };
       });
       setImageOptimizationInfo(processed.infoText);
+      setModalError(null);
       setMessage({ type: 'success', text: processed.infoText });
     } catch (err: any) {
       const errMsg = err?.message || 'Error al validar u optimizar la imagen JPEG.';
-      alert(errMsg);
+      setModalError(errMsg);
       setMessage({ type: 'error', text: errMsg });
     } finally {
       if (e.target) e.target.value = '';
@@ -361,6 +363,7 @@ export const AdminPanel: React.FC = () => {
       setNewColorModalProduct(null);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al agregar nuevo color');
       setMessage({ type: 'error', text: e.message || 'Error al agregar nuevo color' });
     } finally {
       setSavingNewColor(false);
@@ -393,6 +396,7 @@ export const AdminPanel: React.FC = () => {
             },
           ];
     const target = vars[variantIndex] || vars[0];
+    setModalError(null);
     setEditVariantModal({
       product,
       variantIndex,
@@ -453,6 +457,7 @@ export const AdminPanel: React.FC = () => {
       setEditVariantModal(null);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al actualizar la variante');
       setMessage({ type: 'error', text: e.message || 'Error al actualizar la variante' });
     } finally {
       setSavingEditVariant(false);
@@ -580,10 +585,11 @@ export const AdminPanel: React.FC = () => {
           : null
       );
       setImageOptimizationInfo(processed.infoText);
+      setModalError(null);
       setMessage({ type: 'success', text: processed.infoText });
     } catch (err: any) {
       const errMsg = err?.message || 'Error al validar u optimizar la imagen JPEG.';
-      alert(errMsg);
+      setModalError(errMsg);
       setMessage({ type: 'error', text: errMsg });
     } finally {
       if (e.target) e.target.value = '';
@@ -635,6 +641,7 @@ export const AdminPanel: React.FC = () => {
   const [roles, setRoles] = useState<Rol[]>([]);
   const [loadingData, setLoadingData] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -802,10 +809,11 @@ export const AdminPanel: React.FC = () => {
       setImagePreview(processed.dataUrl);
       setImageSizeKB(Math.max(1, Math.round(processed.compressedBytes / 1024)));
       setImageOptimizationInfo(processed.infoText);
+      setModalError(null);
       setMessage({ type: 'success', text: processed.infoText });
     } catch (e: any) {
       const errMsg = e?.message || 'Error al validar u optimizar la imagen JPEG.';
-      alert(errMsg);
+      setModalError(errMsg);
       setMessage({ type: 'error', text: errMsg });
     }
   };
@@ -1246,11 +1254,12 @@ export const AdminPanel: React.FC = () => {
       setImagePreview(processed.dataUrl);
       setImageSizeKB(sizeInKB);
       setImageOptimizationInfo(processed.infoText);
+      setModalError(null);
       setProdForm((prev) => ({ ...prev, imagen_base64: processed.dataUrl }));
       setMessage({ type: 'success', text: processed.infoText });
     } catch (err: any) {
       const errMsg = err?.message || 'Error al validar u optimizar la imagen JPEG.';
-      alert(errMsg);
+      setModalError(errMsg);
       setMessage({ type: 'error', text: errMsg });
     } finally {
       e.target.value = '';
@@ -1314,9 +1323,10 @@ export const AdminPanel: React.FC = () => {
   // --- SUBMIT PRODUCTO ---
   const handleSubmitProducto = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     const primaryImg = prodForm.variantes[0]?.imagenes[0] || prodForm.imagen_base64;
     if (!primaryImg && !editingItem) {
-      alert('Debes subir al menos una fotografía para la primera variante de color');
+      setModalError('Debes subir al menos una fotografía JPG/JPEG para la primera variante de color.');
       return;
     }
     try {
@@ -1362,8 +1372,10 @@ export const AdminPanel: React.FC = () => {
         setMessage({ type: 'success', text: 'Producto y variantes creados con éxito' });
       }
       setIsModalOpen(false);
+      setModalError(null);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al guardar el producto');
       setMessage({ type: 'error', text: e.message });
     }
   };
@@ -1371,6 +1383,7 @@ export const AdminPanel: React.FC = () => {
   // --- SUBMIT CATEGORÍA ---
   const handleSubmitCategoria = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     try {
       if (editingItem) {
         await api.updateCategoria(editingItem.id, catForm);
@@ -1382,6 +1395,7 @@ export const AdminPanel: React.FC = () => {
       setIsModalOpen(false);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al guardar categoría');
       setMessage({ type: 'error', text: e.message });
     }
   };
@@ -1389,6 +1403,7 @@ export const AdminPanel: React.FC = () => {
   // --- SUBMIT COLOR ---
   const handleSubmitColor = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     try {
       if (editingItem) {
         await api.updateColor(editingItem.id, colorForm);
@@ -1400,6 +1415,7 @@ export const AdminPanel: React.FC = () => {
       setIsModalOpen(false);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al guardar color');
       setMessage({ type: 'error', text: e.message });
     }
   };
@@ -1407,6 +1423,7 @@ export const AdminPanel: React.FC = () => {
   // --- SUBMIT USUARIO ---
   const handleSubmitUsuario = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     try {
       if (editingItem) {
         const payload: any = {
@@ -1425,6 +1442,7 @@ export const AdminPanel: React.FC = () => {
       setIsModalOpen(false);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al guardar usuario');
       setMessage({ type: 'error', text: e.message });
     }
   };
@@ -1432,6 +1450,7 @@ export const AdminPanel: React.FC = () => {
   // --- SUBMIT ROL ---
   const handleSubmitRol = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
     try {
       if (editingItem) {
         await api.updateRol(editingItem.id, rolForm);
@@ -1443,6 +1462,7 @@ export const AdminPanel: React.FC = () => {
       setIsModalOpen(false);
       loadData();
     } catch (e: any) {
+      setModalError(e.message || 'Error al guardar rol');
       setMessage({ type: 'error', text: e.message });
     }
   };
@@ -3608,6 +3628,23 @@ export const AdminPanel: React.FC = () => {
             {/* Contenido con scroll interno para no desbordar ni perder márgenes en pantalla */}
             <div className="p-5 sm:p-6 overflow-y-auto flex-1 overscroll-contain">
 
+            {modalError && (
+              <div className="mb-4 p-3 rounded-xl border border-rose-500/50 bg-rose-950/70 text-rose-200 flex items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setModalError(null)}
+                  className="text-rose-300 hover:text-white flex-shrink-0"
+                  title="Cerrar alerta"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
             {/* FORM PRODUCTO */}
             {activeTab === 'productos' && (
               <form onSubmit={handleSubmitProducto} className="space-y-4 text-xs">
@@ -3897,36 +3934,46 @@ export const AdminPanel: React.FC = () => {
                               No hay fotos para este color. Haz clic en "+ Subir foto a {v.color}".
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2 overflow-x-auto py-1">
-                              {v.imagenes.map((img, imgIdx) => (
-                                <div
-                                  key={imgIdx}
-                                  className="relative group/thumb w-14 h-18 rounded-lg overflow-hidden border border-[#D9A6B8]/30 flex-shrink-0 bg-[#261521]"
-                                >
-                                  <img
-                                    src={img}
-                                    alt={`Foto ${imgIdx + 1} de ${v.color}`}
-                                    className="w-full h-full object-cover cursor-pointer"
-                                    onClick={() => openPreviewLightbox(v.imagenes, v.color, imgIdx)}
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() => openPreviewLightbox(v.imagenes, v.color, imgIdx)}
-                                    className="absolute bottom-1 left-1 p-1 rounded-full bg-[#1C0F18]/85 hover:bg-[#311B2B] text-[#D9A6B8] border border-[#D9A6B8]/40 shadow-md opacity-90 hover:opacity-100 transition-opacity"
-                                    title="Ampliar vista previa"
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-3 overflow-x-auto py-1">
+                                {v.imagenes.map((img, imgIdx) => (
+                                  <div
+                                    key={imgIdx}
+                                    className="relative group/thumb w-20 h-24 rounded-lg overflow-hidden border border-[#D9A6B8]/40 flex-shrink-0 bg-[#1C0F18]"
                                   >
-                                    <ZoomIn className="w-2.5 h-2.5" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeImageFromVariant(vIdx, imgIdx)}
-                                    className="absolute top-1 right-1 p-1 rounded-full bg-rose-600/90 hover:bg-rose-600 text-white shadow-md opacity-0 group-hover/thumb:opacity-100 transition-opacity"
-                                    title="Eliminar foto"
-                                  >
-                                    <Trash2 className="w-2.5 h-2.5" />
-                                  </button>
-                                </div>
-                              ))}
+                                    <img
+                                      src={img}
+                                      alt={`Foto ${imgIdx + 1} de ${v.color}`}
+                                      className="w-full h-full object-cover cursor-pointer"
+                                      onClick={() => openPreviewLightbox(v.imagenes, v.color, imgIdx)}
+                                    />
+                                    <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-[#1C0F18]/80 text-[9px] font-bold text-[#D9A6B8]">
+                                      {imgIdx + 1}/3
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => openPreviewLightbox(v.imagenes, v.color, imgIdx)}
+                                      className="absolute bottom-1 left-1 p-1.5 rounded-full bg-[#1C0F18]/90 hover:bg-[#311B2B] text-[#D9A6B8] border border-[#D9A6B8]/50 shadow-md"
+                                      title="Ampliar con lupa"
+                                    >
+                                      <ZoomIn className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeImageFromVariant(vIdx, imgIdx)}
+                                      className="absolute top-1 right-1 p-1 rounded-full bg-rose-600/90 hover:bg-rose-600 text-white shadow-md opacity-90 hover:opacity-100 transition-opacity"
+                                      title="Eliminar foto"
+                                    >
+                                      <Trash2 className="w-2.5 h-2.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                              {imageOptimizationInfo && (
+                                <p className="text-[10px] text-emerald-300/90">
+                                  ✓ {imageOptimizationInfo} (incluye sello de agua inferior derecho)
+                                </p>
+                              )}
                             </div>
                           )}
                         </div>
@@ -4335,6 +4382,17 @@ export const AdminPanel: React.FC = () => {
 
             {/* Formulario */}
             <form onSubmit={handleSaveNewColor} className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 text-xs">
+              {modalError && (
+                <div className="p-3 rounded-xl border border-rose-500/50 bg-rose-950/70 text-rose-200 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                    <span>{modalError}</span>
+                  </div>
+                  <button type="button" onClick={() => setModalError(null)} className="text-rose-300 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
               {/* 1. Selector de Color y Nombre */}
               <div className="p-3.5 rounded-xl bg-[#1C0F18]/90 border border-[#D9A6B8]/25 space-y-2.5">
                 <label className="block text-gray-200 font-bold uppercase text-[10px] tracking-wider">
@@ -4482,7 +4540,7 @@ export const AdminPanel: React.FC = () => {
                     {newColorForm.imagenes.map((img, imgIdx) => (
                       <div
                         key={imgIdx}
-                        className="relative group/thumb w-16 h-20 rounded-lg overflow-hidden border border-[#D9A6B8]/30 flex-shrink-0 bg-[#261521]"
+                        className="relative group/thumb w-20 h-24 rounded-lg overflow-hidden border border-[#D9A6B8]/40 flex-shrink-0 bg-[#1C0F18]"
                       >
                         <img
                           src={img}
@@ -4567,6 +4625,17 @@ export const AdminPanel: React.FC = () => {
 
             {/* Formulario */}
             <form onSubmit={handleSaveEditVariant} className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-4 text-xs">
+              {modalError && (
+                <div className="p-3 rounded-xl border border-rose-500/50 bg-rose-950/70 text-rose-200 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                    <span>{modalError}</span>
+                  </div>
+                  <button type="button" onClick={() => setModalError(null)} className="text-rose-300 hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
               {/* 1. Selector de Color y Nombre */}
               <div className="p-3.5 rounded-xl bg-[#1C0F18]/90 border border-[#D9A6B8]/25 space-y-2.5">
                 <label className="block text-gray-200 font-bold uppercase text-[10px] tracking-wider">
@@ -4711,7 +4780,7 @@ export const AdminPanel: React.FC = () => {
                     {editVariantModal.imagenes.map((img, imgIdx) => (
                       <div
                         key={imgIdx}
-                        className="relative group/thumb w-16 h-20 rounded-lg overflow-hidden border border-[#D9A6B8]/30 flex-shrink-0 bg-[#261521]"
+                        className="relative group/thumb w-20 h-24 rounded-lg overflow-hidden border border-[#D9A6B8]/40 flex-shrink-0 bg-[#1C0F18]"
                       >
                         <img
                           src={img}

@@ -110,7 +110,7 @@ export const Lightbox: React.FC<Props> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#1C0F18]/95 backdrop-blur-xl animate-fadeIn">
+    <div className="fixed inset-0 z-[70] flex flex-col bg-[#1C0F18]/95 backdrop-blur-xl animate-fadeIn">
       {/* Barra de Control Superior */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#D9A6B8]/20 bg-[#261521]/80">
         <div>
