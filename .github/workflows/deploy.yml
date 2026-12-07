@@ -41,8 +41,8 @@ jobs:
           BD_USER_VAR: ${{ vars.AWS_USER_BD }}
           BD_SCHEMA_VAR: ${{ vars.AWS_SCHEME_BD }}
         with:
-          host: ${{ secrets.AWS_HOST }}
-          username: ${{ secrets.AWS_USERNAME }}
+          host: ${{ vars.AWS_HOST }}
+          username: ${{ vars.AWS_USERNAME }}
           key: ${{ secrets.AWS_PRIVATE_KEY }}
           envs: PASS_B64_RAW,PASS_B64_STRIP,BD_HOST_VAR,BD_USER_VAR,BD_SCHEMA_VAR
           script: |

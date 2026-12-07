@@ -56,6 +56,15 @@ app.include_router(admin_usuarios.router, prefix="/api/v1")
 app.include_router(admin_roles.router, prefix="/api/v1")
 app.include_router(admin_hero.router, prefix="/api/v1")
 
+# Alias directo /api/productos/optimizar-imagen (protegido con rol Admin)
+app.add_api_route(
+    "/api/productos/optimizar-imagen",
+    admin_productos.optimizar_imagen,
+    methods=["POST"],
+    response_model=admin_productos.OptimizeImageResponse,
+    tags=["Admin Productos"],
+)
+
 @app.get("/health")
 @app.get("/api/health")
 @app.get("/api/v1/health")

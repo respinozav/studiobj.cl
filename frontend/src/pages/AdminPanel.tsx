@@ -35,6 +35,7 @@ import {
   ArrowDown
 } from 'lucide-react';
 import { Lightbox } from '../components/Lightbox';
+import { validatePreScaleAndOptimizeJpeg } from '../utils/imageUpload';
 import { useLoading } from '../context/LoadingContext';
 
 const SYSTEM_MODULES = [
@@ -157,6 +158,27 @@ export const AdminPanel: React.FC = () => {
     setLightboxColorName(colorName);
   };
 
+  const openPreviewLightbox = (images: string[], colorName: string, initialIndex = 0) => {
+    const validImages = images.filter(Boolean);
+    if (validImages.length === 0) return;
+    const previewProd: Producto = {
+      id: editingItem?.id || 'preview',
+      categoria_id: prodForm.categoria_id || '',
+      nombre: prodForm.nombre || editingItem?.nombre || 'Vista previa de producto',
+      color: colorName || prodForm.color || 'Principal',
+      talla: prodForm.talla || 'S',
+      imagen_base64: validImages[initialIndex] || validImages[0],
+      precio: Number(prodForm.precio) || 0,
+      activo: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    setLightboxProduct(previewProd);
+    setLightboxImages(validImages);
+    setLightboxInitialIndex(initialIndex);
+    setLightboxColorName(colorName);
+  };
+
   // Estado para fila tipo cortina (solo 1 producto desplegado a la vez)
   const [expandedProductId, setExpandedProductId] = useState<string | null>(null);
 
@@ -196,7 +218,7 @@ export const AdminPanel: React.FC = () => {
     });
   };
 
-  const handleNewColorImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleNewColorImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (newColorForm.imagenes.length >= 3) {
@@ -205,55 +227,31 @@ export const AdminPanel: React.FC = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-        const maxDimension = 900;
-        if (width > height) {
-          if (width > maxDimension) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          }
-        } else {
-          if (height > maxDimension) {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, width, height);
-
-        let webpData = canvas.toDataURL('image/webp', 0.84);
-        if (!webpData.startsWith('data:image/webp')) {
-          webpData = canvas.toDataURL('image/jpeg', 0.85);
-        }
-
-        const base64Length = webpData.length - (webpData.indexOf(',') + 1);
-        const sizeInKB = Math.round((base64Length * 3) / 4 / 1024);
-
-        setNewColorForm((prev) => {
-          if (prev.imagenes.length >= 3) return prev;
-          const nextImgs = [...prev.imagenes, webpData].slice(0, 3);
-          return {
-            ...prev,
-            imagenes: nextImgs,
-            imagen_base64: nextImgs[0] || webpData,
-            imageSizeKB: sizeInKB,
-          };
-        });
-      };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-    if (e.target) e.target.value = '';
+    try {
+      const processed = await withLoading(
+        validatePreScaleAndOptimizeJpeg(file),
+        'Optimizando JPEG...'
+      );
+      const sizeInKB = Math.max(1, Math.round(processed.compressedBytes / 1024));
+      setNewColorForm((prev) => {
+        if (prev.imagenes.length >= 3) return prev;
+        const nextImgs = [...prev.imagenes, processed.dataUrl].slice(0, 3);
+        return {
+          ...prev,
+          imagenes: nextImgs,
+          imagen_base64: nextImgs[0] || processed.dataUrl,
+          imageSizeKB: sizeInKB,
+        };
+      });
+      setImageOptimizationInfo(processed.infoText);
+      setMessage({ type: 'success', text: processed.infoText });
+    } catch (err: any) {
+      const errMsg = err?.message || 'Error al validar u optimizar la imagen JPEG.';
+      alert(errMsg);
+      setMessage({ type: 'error', text: errMsg });
+    } finally {
+      if (e.target) e.target.value = '';
+    }
   };
 
   const removeNewColorImage = (index: number) => {
@@ -569,17 +567,24 @@ export const AdminPanel: React.FC = () => {
       return;
     }
     try {
-      const base64 = await compressImageFile(file);
+      const processed = await withLoading(
+        validatePreScaleAndOptimizeJpeg(file),
+        'Optimizando JPEG...'
+      );
       setEditVariantModal((prev) =>
         prev
           ? {
               ...prev,
-              imagenes: [...prev.imagenes, base64].slice(0, 3),
+              imagenes: [...prev.imagenes, processed.dataUrl].slice(0, 3),
             }
           : null
       );
-    } catch (err) {
-      console.error('Error al comprimir foto:', err);
+      setImageOptimizationInfo(processed.infoText);
+      setMessage({ type: 'success', text: processed.infoText });
+    } catch (err: any) {
+      const errMsg = err?.message || 'Error al validar u optimizar la imagen JPEG.';
+      alert(errMsg);
+      setMessage({ type: 'error', text: errMsg });
     } finally {
       if (e.target) e.target.value = '';
     }
@@ -634,47 +639,6 @@ export const AdminPanel: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
-
-  // Compresor de imagen en navegador via HTML5 Canvas
-  const compressImageFile = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          const maxDimension = 900;
-          if (width > height) {
-            if (width > maxDimension) {
-              height = Math.round((height * maxDimension) / width);
-              width = maxDimension;
-            }
-          } else {
-            if (height > maxDimension) {
-              width = Math.round((width * maxDimension) / height);
-              height = maxDimension;
-            }
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return reject('No context');
-          ctx.drawImage(img, 0, 0, width, height);
-          let webpData = canvas.toDataURL('image/webp', 0.82);
-          if (!webpData.startsWith('data:image/webp')) {
-            webpData = canvas.toDataURL('image/jpeg', 0.85);
-          }
-          resolve(webpData);
-        };
-        img.onerror = reject;
-        img.src = event.target?.result as string;
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
 
   // Formulario de Producto con Variantes por Color e Imágenes
   const [prodForm, setProdForm] = useState<{
@@ -818,23 +782,31 @@ export const AdminPanel: React.FC = () => {
       return;
     }
     try {
-      const b64 = await compressImageFile(file);
+      const processed = await withLoading(
+        validatePreScaleAndOptimizeJpeg(file),
+        'Optimizando JPEG...'
+      );
       setProdForm((prev) => {
         const copy = [...prev.variantes];
         if (copy[index].imagenes.length >= 3) return prev;
         copy[index] = {
           ...copy[index],
-          imagenes: [...copy[index].imagenes, b64].slice(0, 3),
+          imagenes: [...copy[index].imagenes, processed.dataUrl].slice(0, 3),
         };
         return {
           ...prev,
           variantes: copy,
-          imagen_base64: prev.imagen_base64 || b64,
+          imagen_base64: prev.imagen_base64 || processed.dataUrl,
         };
       });
-      setImagePreview(b64);
-    } catch (e) {
-      console.error('Error comprimiendo imagen', e);
+      setImagePreview(processed.dataUrl);
+      setImageSizeKB(Math.max(1, Math.round(processed.compressedBytes / 1024)));
+      setImageOptimizationInfo(processed.infoText);
+      setMessage({ type: 'success', text: processed.infoText });
+    } catch (e: any) {
+      const errMsg = e?.message || 'Error al validar u optimizar la imagen JPEG.';
+      alert(errMsg);
+      setMessage({ type: 'error', text: errMsg });
     }
   };
 
@@ -854,9 +826,10 @@ export const AdminPanel: React.FC = () => {
     });
   };
 
-  // Compresor de imagen en navegador
+  // Compresor y optimizador de imagen JPEG
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageSizeKB, setImageSizeKB] = useState<number | null>(null);
+  const [imageOptimizationInfo, setImageOptimizationInfo] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Formulario Categoría
@@ -1259,58 +1232,29 @@ export const AdminPanel: React.FC = () => {
     }));
   };
 
-  // --- COMPRESOR DE IMAGEN EN NAVEGADOR VIA HTML5 CANVAS ---
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // --- VALIDACIÓN, PRE-ESCALADO Y OPTIMIZACIÓN JPEG ---
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        // Redimensionar manteniendo proporción a un máximo de 900px en el lado mayor
-        const maxDimension = 900;
-        if (width > height) {
-          if (width > maxDimension) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          }
-        } else {
-          if (height > maxDimension) {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        // Dibujar imagen escalada
-        ctx.drawImage(img, 0, 0, width, height);
-
-        // Exportar a WebP 0.82 (con fallback a jpeg)
-        let webpData = canvas.toDataURL('image/webp', 0.82);
-        if (!webpData.startsWith('data:image/webp')) {
-          webpData = canvas.toDataURL('image/jpeg', 0.85);
-        }
-
-        // Calcular tamaño final en KB
-        const base64Length = webpData.length - (webpData.indexOf(',') + 1);
-        const sizeInKB = Math.round((base64Length * 3) / 4 / 1024);
-
-        setImagePreview(webpData);
-        setImageSizeKB(sizeInKB);
-        setProdForm((prev) => ({ ...prev, imagen_base64: webpData }));
-      };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
+    try {
+      const processed = await withLoading(
+        validatePreScaleAndOptimizeJpeg(file),
+        'Optimizando JPEG...'
+      );
+      const sizeInKB = Math.max(1, Math.round(processed.compressedBytes / 1024));
+      setImagePreview(processed.dataUrl);
+      setImageSizeKB(sizeInKB);
+      setImageOptimizationInfo(processed.infoText);
+      setProdForm((prev) => ({ ...prev, imagen_base64: processed.dataUrl }));
+      setMessage({ type: 'success', text: processed.infoText });
+    } catch (err: any) {
+      const errMsg = err?.message || 'Error al validar u optimizar la imagen JPEG.';
+      alert(errMsg);
+      setMessage({ type: 'error', text: errMsg });
+    } finally {
+      e.target.value = '';
+    }
   };
 
   // --- TOGGLE SOFT DELETE ---
@@ -3932,7 +3876,7 @@ export const AdminPanel: React.FC = () => {
                                 <span>+ Subir foto ({v.imagenes.length}/3)</span>
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept=".jpg,.jpeg,image/jpeg"
                                   className="hidden"
                                   onChange={async (e) => {
                                     const file = e.target.files?.[0];
@@ -3962,8 +3906,17 @@ export const AdminPanel: React.FC = () => {
                                   <img
                                     src={img}
                                     alt={`Foto ${imgIdx + 1} de ${v.color}`}
-                                    className="w-full h-full object-cover"
+                                    className="w-full h-full object-cover cursor-pointer"
+                                    onClick={() => openPreviewLightbox(v.imagenes, v.color, imgIdx)}
                                   />
+                                  <button
+                                    type="button"
+                                    onClick={() => openPreviewLightbox(v.imagenes, v.color, imgIdx)}
+                                    className="absolute bottom-1 left-1 p-1 rounded-full bg-[#1C0F18]/85 hover:bg-[#311B2B] text-[#D9A6B8] border border-[#D9A6B8]/40 shadow-md opacity-90 hover:opacity-100 transition-opacity"
+                                    title="Ampliar vista previa"
+                                  >
+                                    <ZoomIn className="w-2.5 h-2.5" />
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => removeImageFromVariant(vIdx, imgIdx)}
@@ -3985,13 +3938,13 @@ export const AdminPanel: React.FC = () => {
                 {!editingItem && (
                   <div className="pt-2 border-t border-[#D9A6B8]/20">
                     <label className="block text-gray-300 mb-1.5 font-semibold">
-                      Fotografía del Producto (Compresor WebP integrado en navegador)
+                      Fotografía del Producto (JPG/JPEG optimizado a máx. 400 KB)
                     </label>
                     <div className="flex flex-col sm:flex-row items-center gap-4">
                       <input
                         type="file"
                         ref={fileInputRef}
-                        accept="image/*"
+                        accept=".jpg,.jpeg,image/jpeg"
                         onChange={handleImageUpload}
                         className="hidden"
                       />
@@ -4001,19 +3954,34 @@ export const AdminPanel: React.FC = () => {
                         className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-[#311B2B] hover:bg-[#D9A6B8] hover:text-[#1C0F18] border border-[#D9A6B8]/40 text-white font-semibold flex items-center justify-center gap-2 transition-colors"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>Seleccionar Fotografía</span>
+                        <span>Seleccionar Fotografía JPG/JPEG</span>
                       </button>
 
                       {imagePreview && (
                         <div className="flex items-center gap-3">
-                          <img
-                            src={imagePreview}
-                            alt="Previsualización"
-                            className="w-14 h-16 object-cover rounded border border-[#D9A6B8]/40 bg-[#1C0F18]"
-                          />
+                          <div className="relative w-14 h-16 rounded border border-[#D9A6B8]/40 bg-[#1C0F18] overflow-hidden flex-shrink-0">
+                            <img
+                              src={imagePreview}
+                              alt="Previsualización"
+                              className="w-full h-full object-cover cursor-pointer"
+                              onClick={() => openPreviewLightbox([imagePreview], prodForm.color || 'Principal', 0)}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => openPreviewLightbox([imagePreview], prodForm.color || 'Principal', 0)}
+                              className="absolute bottom-1 right-1 p-1 rounded-full bg-[#1C0F18]/90 hover:bg-[#311B2B] text-[#D9A6B8] border border-[#D9A6B8]/40 shadow-md"
+                              title="Ampliar vista previa"
+                            >
+                              <ZoomIn className="w-3 h-3" />
+                            </button>
+                          </div>
                           <div className="text-[11px] text-gray-300">
-                            <span className="text-emerald-400 font-bold block">✓ Comprimida en WebP</span>
-                            {imageSizeKB && <span>Peso optimizado: {imageSizeKB} KB</span>}
+                            <span className="text-emerald-400 font-bold block">✓ JPEG optimizado</span>
+                            {imageOptimizationInfo ? (
+                              <span className="block text-emerald-300/90">{imageOptimizationInfo}</span>
+                            ) : (
+                              imageSizeKB && <span>Peso optimizado: {imageSizeKB} KB</span>
+                            )}
                           </div>
                         </div>
                       )}
@@ -4500,7 +4468,7 @@ export const AdminPanel: React.FC = () => {
                 <input
                   type="file"
                   ref={newColorFileInputRef}
-                  accept="image/*"
+                  accept=".jpg,.jpeg,image/jpeg"
                   onChange={handleNewColorImageUpload}
                   className="hidden"
                 />
@@ -4519,8 +4487,17 @@ export const AdminPanel: React.FC = () => {
                         <img
                           src={img}
                           alt={`Foto ${imgIdx + 1} de ${newColorForm.color || 'nuevo'}`}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover cursor-pointer"
+                          onClick={() => openPreviewLightbox(newColorForm.imagenes, newColorForm.color || 'Nuevo color', imgIdx)}
                         />
+                        <button
+                          type="button"
+                          onClick={() => openPreviewLightbox(newColorForm.imagenes, newColorForm.color || 'Nuevo color', imgIdx)}
+                          className="absolute bottom-1 left-1 p-1 rounded-full bg-[#1C0F18]/85 hover:bg-[#311B2B] text-[#D9A6B8] border border-[#D9A6B8]/40 shadow-md"
+                          title="Ampliar vista previa"
+                        >
+                          <ZoomIn className="w-2.5 h-2.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => removeNewColorImage(imgIdx)}
@@ -4713,7 +4690,7 @@ export const AdminPanel: React.FC = () => {
                       <span>+ Subir Foto ({editVariantModal.imagenes.length}/3)</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".jpg,.jpeg,image/jpeg"
                         className="hidden"
                         onChange={handleEditVariantImageUpload}
                       />
@@ -4739,8 +4716,17 @@ export const AdminPanel: React.FC = () => {
                         <img
                           src={img}
                           alt={`Foto ${imgIdx + 1} de ${editVariantModal.color}`}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover cursor-pointer"
+                          onClick={() => openPreviewLightbox(editVariantModal.imagenes, editVariantModal.color, imgIdx)}
                         />
+                        <button
+                          type="button"
+                          onClick={() => openPreviewLightbox(editVariantModal.imagenes, editVariantModal.color, imgIdx)}
+                          className="absolute bottom-1 left-1 p-1 rounded-full bg-[#1C0F18]/85 hover:bg-[#311B2B] text-[#D9A6B8] border border-[#D9A6B8]/40 shadow-md"
+                          title="Ampliar vista previa"
+                        >
+                          <ZoomIn className="w-2.5 h-2.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => removeEditVariantImage(imgIdx)}

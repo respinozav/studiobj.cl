@@ -3,6 +3,11 @@ from typing import Optional, List, Any
 from datetime import datetime
 from uuid import UUID
 import json
+from app.services.image_service import (
+    MAX_IMAGE_BYTES,
+    MAX_INPUT_BYTES,
+    decode_and_validate_jpeg_base64,
+)
 
 # --- Auth Schemas ---
 class LoginRequest(BaseModel):
@@ -126,6 +131,34 @@ class ColorResponse(ColorBase):
     class Config:
         from_attributes = True
 
+# --- Optimización de Imagen Schemas ---
+class OptimizeImageRequest(BaseModel):
+    imagen_url: str
+
+    @field_validator("imagen_url")
+    @classmethod
+    def validate_raw_jpeg(cls, v: str) -> str:
+        decode_and_validate_jpeg_base64(v, max_bytes=MAX_INPUT_BYTES)
+        return v
+
+
+class OptimizeImageResponse(BaseModel):
+    imagen_url: str
+    original_bytes: int
+    compressed_bytes: int
+    reduced: bool
+
+
+class ProductInput(BaseModel):
+    imagen_url: str
+
+    @field_validator("imagen_url")
+    @classmethod
+    def validate_imagen_url(cls, v: str) -> str:
+        decode_and_validate_jpeg_base64(v, max_bytes=MAX_IMAGE_BYTES)
+        return v
+
+
 # --- Productos Schemas ---
 class ProductoVarianteSchema(BaseModel):
     color: str = Field(..., max_length=80)
@@ -133,6 +166,19 @@ class ProductoVarianteSchema(BaseModel):
     imagenes: List[str] = Field(default_factory=list, max_length=3)
     tallas: str = Field(..., max_length=60) # Ej: 'XS,S,M,L,XL'
     activo: Optional[bool] = True
+
+    @field_validator("imagenes")
+    @classmethod
+    def validate_variant_images(cls, imgs: List[str]) -> List[str]:
+        for img in imgs:
+            if not img:
+                continue
+            if img.startswith("data:image/webp;base64,"):
+                if len(img) > 650_000:
+                    raise ValueError("La imagen de variante excede el límite máximo permitido.")
+            else:
+                decode_and_validate_jpeg_base64(img, max_bytes=MAX_IMAGE_BYTES)
+        return imgs
 
 class ProductoBase(BaseModel):
     categoria_id: UUID
@@ -150,15 +196,9 @@ class ProductoBase(BaseModel):
     @field_validator("imagen_base64")
     @classmethod
     def validate_image_base64(cls, v: str) -> str:
-        valid_prefixes = (
-            "data:image/webp;base64,",
-            "data:image/jpeg;base64,",
-            "data:image/png;base64,"
-        )
-        if not any(v.startswith(prefix) for prefix in valid_prefixes):
-            raise ValueError("imagen_base64 debe iniciar con data:image/webp;base64,, data:image/jpeg;base64, o data:image/png;base64,")
-        if len(v) > 650_000:
-            raise ValueError("imagen_base64 excede el límite máximo permitido de 650,000 caracteres (~500 KB)")
+        decode_and_validate_jpeg_base64(v, max_bytes=MAX_IMAGE_BYTES)
+        if not v.startswith("data:image/jpeg;base64,"):
+            return f"data:image/jpeg;base64,{v.strip()}"
         return v
 
     @field_validator("precio_anterior")
@@ -189,15 +229,13 @@ class ProductoUpdate(BaseModel):
     def validate_image_base64(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return v
-        valid_prefixes = (
-            "data:image/webp;base64,",
-            "data:image/jpeg;base64,",
-            "data:image/png;base64,"
-        )
-        if not any(v.startswith(prefix) for prefix in valid_prefixes):
-            raise ValueError("imagen_base64 debe iniciar con data:image/webp;base64,, data:image/jpeg;base64, o data:image/png;base64,")
-        if len(v) > 650_000:
-            raise ValueError("imagen_base64 excede el límite máximo de 650,000 caracteres (~500 KB)")
+        if v.startswith("data:image/webp;base64,"):
+            if len(v) > 650_000:
+                raise ValueError("imagen_base64 excede el límite máximo de 650,000 caracteres (~500 KB)")
+            return v
+        decode_and_validate_jpeg_base64(v, max_bytes=MAX_IMAGE_BYTES)
+        if not v.startswith("data:image/jpeg;base64,"):
+            return f"data:image/jpeg;base64,{v.strip()}"
         return v
 
 class ProductoResponse(BaseModel):

@@ -2,6 +2,30 @@ import { Categoria, Producto, Rol, Usuario, AuthResponse, ColorItem, HeroTemplat
 
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000/api/v1';
 
+export interface OptimizeImageResult {
+  imagen_url: string;
+  original_bytes: number;
+  compressed_bytes: number;
+  reduced: boolean;
+}
+
+async function extractApiErrorMessage(res: Response, fallback: string): Promise<string> {
+  if (res.status === 413) {
+    return 'La imagen o solicitud supera el límite de tamaño permitido por el servidor (HTTP 413).';
+  }
+  const err = await res.json().catch(() => ({} as any));
+  if (typeof err?.detail === 'string' && err.detail.trim()) {
+    return err.detail;
+  }
+  if (Array.isArray(err?.detail) && err.detail.length > 0) {
+    const firstMsg = err.detail[0]?.msg;
+    if (typeof firstMsg === 'string' && firstMsg.trim()) {
+      return firstMsg.replace(/^Value error,\s*/i, '');
+    }
+  }
+  return fallback;
+}
+
 function getAuthHeaders(): HeadersInit {
   const token = localStorage.getItem('studiobj_token');
   return {
@@ -157,6 +181,18 @@ export const api = {
     return res.json();
   },
 
+  async optimizarImagenProducto(imagen_url: string): Promise<OptimizeImageResult> {
+    const res = await fetch(`${API_BASE}/admin/productos/optimizar-imagen`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ imagen_url })
+    });
+    if (!res.ok) {
+      throw new Error(await extractApiErrorMessage(res, 'Error al optimizar la imagen JPEG'));
+    }
+    return res.json();
+  },
+
   async createProducto(data: Omit<Producto, 'id' | 'created_at' | 'updated_at' | 'categoria_nombre'>): Promise<Producto> {
     const res = await fetch(`${API_BASE}/admin/productos`, {
       method: 'POST',
@@ -164,8 +200,7 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Error al crear producto');
+      throw new Error(await extractApiErrorMessage(res, 'Error al crear producto'));
     }
     return res.json();
   },
@@ -177,8 +212,7 @@ export const api = {
       body: JSON.stringify(data)
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Error al actualizar producto');
+      throw new Error(await extractApiErrorMessage(res, 'Error al actualizar producto'));
     }
     return res.json();
   },

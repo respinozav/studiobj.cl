@@ -1,11 +1,25 @@
+import base64
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from uuid import UUID
 from typing import List
 from app.database import get_db
 from app.models import Producto, Categoria
-from app.schemas import ProductoCreate, ProductoUpdate, ProductoResponse, EstadoUpdate
+from app.schemas import (
+    ProductoCreate,
+    ProductoUpdate,
+    ProductoResponse,
+    EstadoUpdate,
+    OptimizeImageRequest,
+    OptimizeImageResponse,
+)
 from app.dependencies import require_role
+from app.services.image_service import (
+    MAX_IMAGE_BYTES,
+    MAX_INPUT_BYTES,
+    compress_jpeg_to_max_bytes,
+    decode_and_validate_jpeg_base64,
+)
 
 router = APIRouter(prefix="/admin/productos", tags=["Admin Productos"])
 
@@ -46,6 +60,24 @@ def format_producto_response(p: Producto, cat_nombre: str = None) -> ProductoRes
         created_at=p.created_at,
         updated_at=p.updated_at
     )
+
+@router.post("/optimizar-imagen", response_model=OptimizeImageResponse)
+def optimizar_imagen(data: OptimizeImageRequest, _=Depends(admin_required)):
+    """Valida firma JPEG, corrige orientación EXIF y optimiza a <= 400 KB."""
+    try:
+        raw_bytes = decode_and_validate_jpeg_base64(data.imagen_url, max_bytes=MAX_INPUT_BYTES)
+        compressed_bytes = compress_jpeg_to_max_bytes(raw_bytes, max_bytes=MAX_IMAGE_BYTES)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    encoded = base64.b64encode(compressed_bytes).decode("ascii")
+    return OptimizeImageResponse(
+        imagen_url=f"data:image/jpeg;base64,{encoded}",
+        original_bytes=len(raw_bytes),
+        compressed_bytes=len(compressed_bytes),
+        reduced=len(compressed_bytes) < len(raw_bytes),
+    )
+
 
 @router.get("", response_model=List[ProductoResponse])
 def list_productos(db: Session = Depends(get_db), _=Depends(admin_required)):
