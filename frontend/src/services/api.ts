@@ -18,9 +18,16 @@ async function extractApiErrorMessage(res: Response, fallback: string): Promise<
     return err.detail;
   }
   if (Array.isArray(err?.detail) && err.detail.length > 0) {
-    const firstMsg = err.detail[0]?.msg;
-    if (typeof firstMsg === 'string' && firstMsg.trim()) {
-      return firstMsg.replace(/^Value error,\s*/i, '');
+    const messages = err.detail
+      .map((item: any) => {
+        const msg = typeof item?.msg === 'string' ? item.msg.replace(/^Value error,\s*/i, '').trim() : '';
+        const field = Array.isArray(item?.loc) ? item.loc[item.loc.length - 1] : '';
+        if (msg && field && field !== 'body') return `${field}: ${msg}`;
+        return msg;
+      })
+      .filter(Boolean);
+    if (messages.length > 0) {
+      return messages.join(' | ');
     }
   }
   return fallback;
