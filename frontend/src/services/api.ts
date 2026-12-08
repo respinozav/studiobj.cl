@@ -224,6 +224,18 @@ export const api = {
     return res.json();
   },
 
+  async agregarImagenVariante(productoId: string, variantIndex: number, imagenBase64: string): Promise<Producto> {
+    const res = await fetch(`${API_BASE}/admin/productos/${productoId}/variante-imagen`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ variant_index: variantIndex, imagen_base64: imagenBase64 })
+    });
+    if (!res.ok) {
+      throw new Error(await extractApiErrorMessage(res, 'Error al guardar fotografía de variante'));
+    }
+    return res.json();
+  },
+
   async toggleProductoEstado(id: string, activo: boolean): Promise<Producto> {
     const res = await fetch(`${API_BASE}/admin/productos/${id}/estado`, {
       method: 'PATCH',

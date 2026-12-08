@@ -12,6 +12,7 @@ from app.schemas import (
     EstadoUpdate,
     OptimizeImageRequest,
     OptimizeImageResponse,
+    ProductoVarianteImagenInput,
 )
 from app.dependencies import require_role
 from app.services.image_service import (
@@ -162,6 +163,56 @@ def patch_estado_producto(id: UUID, data: EstadoUpdate, db: Session = Depends(ge
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado")
     producto.activo = data.activo
+    db.commit()
+    db.refresh(producto)
+
+    return format_producto_response(producto)
+
+
+@router.post("/{id}/variante-imagen", response_model=ProductoResponse)
+def add_variante_imagen(
+    id: UUID,
+    data: ProductoVarianteImagenInput,
+    db: Session = Depends(get_db),
+    _=Depends(admin_required),
+):
+    """Agrega una imagen individual (<= 400 KB) a una variante sin superar el límite de 1 MB por petición."""
+    import json
+
+    producto = db.query(Producto).filter(Producto.id == id).first()
+    if not producto:
+        raise HTTPException(status_code=404, detail="Producto no encontrado")
+
+    variantes_list = []
+    if producto.variantes:
+        try:
+            variantes_list = json.loads(producto.variantes)
+        except Exception:
+            variantes_list = []
+
+    if not variantes_list:
+        variantes_list = [
+            {
+                "color": producto.color,
+                "color_hex": None,
+                "imagenes": [producto.imagen_base64] if producto.imagen_base64 else [],
+                "tallas": producto.talla,
+                "activo": True,
+            }
+        ]
+
+    if data.variant_index >= len(variantes_list):
+        raise HTTPException(status_code=400, detail="Índice de variante inválido")
+
+    imgs = variantes_list[data.variant_index].get("imagenes") or []
+    if data.imagen_base64 not in imgs and len(imgs) < 3:
+        imgs.append(data.imagen_base64)
+    variantes_list[data.variant_index]["imagenes"] = imgs[:3]
+
+    if data.variant_index == 0 and imgs:
+        producto.imagen_base64 = imgs[0]
+
+    producto.variantes = json.dumps(variantes_list)
     db.commit()
     db.refresh(producto)
 

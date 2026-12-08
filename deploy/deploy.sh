@@ -330,10 +330,6 @@ NGINX_LINK="/etc/nginx/sites-enabled/studiobj.cl"
 if [ -f "$NGINX_CONF" ]; then
     echo "Actualizando proxy_pass con puerto $TARGET_PORT en configuración existente de Nginx..."
     sudo sed -i -E "s|proxy_pass http://127.0.0.1:[0-9]+|proxy_pass http://127.0.0.1:$TARGET_PORT|g" "$NGINX_CONF"
-    if ! grep -q "client_max_body_size" "$NGINX_CONF"; then
-        echo "Agregando client_max_body_size 25M en Nginx..."
-        sudo sed -i '/server_name /a \    client_max_body_size 25M;' "$NGINX_CONF"
-    fi
 else
     echo "Creando configuración inicial de Nginx para studiobj.cl..."
     sudo tee "$NGINX_CONF" > /dev/null <<EOF
@@ -341,7 +337,6 @@ server {
     listen 80;
     listen [::]:80;
     server_name studiobj.cl www.studiobj.cl;
-    client_max_body_size 25M;
 
     root $PROJECT_DIR/frontend/dist;
     index index.html;

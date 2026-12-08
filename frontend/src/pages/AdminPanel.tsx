@@ -348,11 +348,23 @@ export const AdminPanel: React.FC = () => {
       };
 
       const updatedVariants = [...currentVars, newVariant];
+      const newVarIdx = updatedVariants.length - 1;
+      const needsChunkedUpload = JSON.stringify({ variantes: updatedVariants }).length > 850_000;
+      const baseVariants = needsChunkedUpload
+        ? updatedVariants.map((v, idx) => (idx === newVarIdx ? { ...v, imagenes: [] } : v))
+        : updatedVariants;
 
       await withLoading(
-        api.updateProducto(newColorModalProduct.id, {
-          variantes: updatedVariants,
-        }),
+        (async () => {
+          await api.updateProducto(newColorModalProduct.id, {
+            variantes: baseVariants,
+          });
+          if (needsChunkedUpload) {
+            for (const img of finalImages) {
+              await api.agregarImagenVariante(newColorModalProduct.id, newVarIdx, img);
+            }
+          }
+        })(),
         'Loading...'
       );
 
@@ -443,10 +455,22 @@ export const AdminPanel: React.FC = () => {
         activo: editVariantModal.activo,
       };
 
+      const needsChunkedUpload = JSON.stringify({ variantes: vars }).length > 850_000;
+      const baseVars = needsChunkedUpload
+        ? vars.map((v, idx) => (idx === editVariantModal.variantIndex ? { ...v, imagenes: [] } : v))
+        : vars;
+
       await withLoading(
-        api.updateProducto(product.id, {
-          variantes: vars,
-        }),
+        (async () => {
+          await api.updateProducto(product.id, {
+            variantes: baseVars,
+          });
+          if (needsChunkedUpload) {
+            for (const img of editVariantModal.imagenes) {
+              await api.agregarImagenVariante(product.id, editVariantModal.variantIndex, img);
+            }
+          }
+        })(),
         'Loading...'
       );
 
@@ -1358,15 +1382,41 @@ export const AdminPanel: React.FC = () => {
             activo: prodForm.activo,
           };
 
+      const needsChunkedUpload = JSON.stringify(payload).length > 850_000;
+      const initialPayload = needsChunkedUpload
+        ? {
+            ...payload,
+            variantes: (prodForm.variantes || []).map((v: any) => ({ ...v, imagenes: [] })),
+          }
+        : payload;
+
       if (editingItem) {
         await withLoading(
-          api.updateProducto(editingItem.id, payload),
+          (async () => {
+            await api.updateProducto(editingItem.id, initialPayload);
+            if (needsChunkedUpload) {
+              for (let vIdx = 0; vIdx < prodForm.variantes.length; vIdx++) {
+                for (const img of prodForm.variantes[vIdx].imagenes || []) {
+                  await api.agregarImagenVariante(editingItem.id, vIdx, img);
+                }
+              }
+            }
+          })(),
           'Loading...'
         );
         setMessage({ type: 'success', text: `Producto "${prodForm.nombre}" actualizado con éxito` });
       } else {
         await withLoading(
-          api.createProducto(payload),
+          (async () => {
+            const created = await api.createProducto(initialPayload);
+            if (needsChunkedUpload) {
+              for (let vIdx = 0; vIdx < prodForm.variantes.length; vIdx++) {
+                for (const img of prodForm.variantes[vIdx].imagenes || []) {
+                  await api.agregarImagenVariante(created.id, vIdx, img);
+                }
+              }
+            }
+          })(),
           'Loading...'
         );
         setMessage({ type: 'success', text: 'Producto y variantes creados con éxito' });

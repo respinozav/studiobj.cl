@@ -2,7 +2,6 @@ server {
     listen 80;
     listen [::]:80;
     server_name studiobj.cl www.studiobj.cl;
-    client_max_body_size 25M;
 
     root /var/www/studiobj.cl/frontend/dist;
     index index.html;

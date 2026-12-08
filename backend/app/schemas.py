@@ -159,6 +159,23 @@ class ProductInput(BaseModel):
         return v
 
 
+class ProductoVarianteImagenInput(BaseModel):
+    variant_index: int = Field(..., ge=0)
+    imagen_base64: str
+
+    @field_validator("imagen_base64")
+    @classmethod
+    def validate_variant_single_image(cls, v: str) -> str:
+        if v.startswith("data:image/webp;base64,"):
+            if len(v) > 650_000:
+                raise ValueError("La imagen de variante excede el límite máximo permitido.")
+            return v
+        decode_and_validate_jpeg_base64(v, max_bytes=MAX_IMAGE_BYTES)
+        if not v.startswith("data:image/jpeg;base64,"):
+            return f"data:image/jpeg;base64,{v.strip()}"
+        return v
+
+
 # --- Productos Schemas ---
 class ProductoVarianteSchema(BaseModel):
     color: str = Field(..., max_length=80)
