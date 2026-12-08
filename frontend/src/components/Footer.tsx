@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageCircle, MapPin, Lock } from 'lucide-react';
+import { MessageCircle, MapPin, Lock, Instagram, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
@@ -28,21 +28,42 @@ export const Footer: React.FC = () => {
           </p>
         </div>
 
-        {/* Ubicación y Contacto Directo */}
-        <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-xs">
+        {/* Ubicación, Redes Sociales y Contacto Directo */}
+        <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 sm:gap-5 text-xs">
           <div className="flex items-center gap-1.5 text-gray-300">
             <MapPin className="w-4 h-4 text-[#D9A6B8] flex-shrink-0" />
             <span>Santiago, Comuna de San Bernardo, Chile.</span>
           </div>
 
           <a
-            href="https://wa.me/56951156429"
+            href="https://wa.me/56959499203"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-[#D9A6B8] hover:text-white transition-colors font-medium"
+            title="Escríbenos por WhatsApp"
           >
             <MessageCircle className="w-4 h-4 text-emerald-400" />
-            <span>+56 9 5115 6429</span>
+            <span>WhatsApp: +56 9 5949 9203</span>
+          </a>
+
+          <a
+            href="tel:+56959499203"
+            className="inline-flex items-center gap-1.5 text-gray-300 hover:text-white transition-colors font-medium"
+            title="Contacto directo"
+          >
+            <Phone className="w-3.5 h-3.5 text-[#D9A6B8]" />
+            <span>Contacto</span>
+          </a>
+
+          <a
+            href="https://www.instagram.com/studio.bj__?avpt=dmtpZXFvbDg4dTgw"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-[#D9A6B8] hover:text-white transition-colors font-medium"
+            title="Síguenos en Instagram"
+          >
+            <Instagram className="w-4 h-4 text-[#D9A6B8]" />
+            <span>@studio.bj__</span>
           </a>
         </div>
       </div>

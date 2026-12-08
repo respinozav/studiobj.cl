@@ -66,7 +66,7 @@ export const CartDrawer: React.FC = () => {
     mensaje += `Hola, deseo coordinar el pago y envío de mi pedido. ¿Me confirman disponibilidad por favor?`;
 
     const encodedText = encodeURIComponent(mensaje);
-    const waUrl = `https://wa.me/56951156429?text=${encodedText}`;
+    const waUrl = `https://wa.me/56959499203?text=${encodedText}`;
 
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   };

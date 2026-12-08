@@ -41,12 +41,12 @@ export const TrustFeatures: React.FC = () => {
             <p className="text-xs sm:text-[13px] text-[#CBBEC6] leading-relaxed font-normal font-calibri">
               Asesoría personalizada de tallas y confirmación inmediata de stock al{' '}
               <a
-                href="https://wa.me/56951156429"
+                href="https://wa.me/56959499203"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold text-[#D9A6B8] hover:text-white transition-colors underline-offset-2 hover:underline"
               >
-                +56 9 5115 6429
+                +56 9 5949 9203
               </a>
               .
             </p>
